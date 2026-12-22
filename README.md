@@ -1,97 +1,44 @@
-# Dual-Mode 3:2:1 Refinery Crack Margin Engine
+# Refinery Crack Spread Analytics
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Independent research prototype | offline, synthetic scenarios | AI-assisted maintenance
 
-An institutional-grade refinery margin analytics engine designed for energy trading desks and downstream analysts. It models the standardized **3:2:1 crack spread** across light sweet crude and secondary refined products under both **normalized market equilibrium** and **geopolitical supply-shock regimes**, calibrated against official Bloomberg Terminal settlement metadata (`PX_LAST` / `PX_SETTLE_LAST_DT`).
+Compares a conventional gasoline-weighted 3:2:1 gross crack spread with an alternative distillate-heavy yield proxy. It is a transparent unit-conversion, margin-calculation and scenario-analysis exercise, not a live data feed, refinery valuation or trading signal.
 
----
+## Methodology
 
-## 1. Executive Summary & Conversion Economics
+All prices are normalized to USD per barrel (US cents per gallon × 42 / 100). The conventional 3:2:1 benchmark uses two barrels of gasoline (RBOB) and one of distillate (ULSD) per three barrels of crude. The alternative swaps the product weights. For each case, subtract the crude cost from the weighted mean product price.
 
-The **3:2:1 crack spread** models the standard conversion margin of a complex distillation and catalytic cracking refinery:
+- Conventional: (2 × gasoline + distillate) / 3 − crude.
+- Distillate-heavy: (gasoline + 2 × distillate) / 3 − crude.
+- The difference (alternative minus conventional) equals (distillate − gasoline) / 3.
 
-$$\text{Gross Crack Margin}_{3:2:1} = \frac{2 \times P_{\text{ULSD}} + 1 \times P_{\text{RBOB}} - 3 \times P_{\text{Brent}}}{3}$$
+Sources for the conventional definition and unit conversion:
+- [CME Group: Trading Crack Spreads](https://www.cmegroup.com/articles/2024/trading-crack-spreads.html)
+- [EIA: An introduction to crack spreads](https://www.eia.gov/TodayinEnergy/detail.php?id=1630)
 
-* **Feedstock (3 Barrels)**: ICE Brent prompt futures benchmark (`CO1 Comdty`).
-* **Middle Distillates (2 Barrels)**: NYMEX Ultra-Low Sulfur Diesel (`HO1 Comdty`).
-* **Light Distillates (1 Barrel)**: NYMEX Reformulated Blendstock for Oxygenate Blending (`XB1 Comdty`).
+The original prototype used the distillate-heavy weights under the conventional label. This maintenance revision corrects that ambiguity while retaining the alternative explicitly. Brent is used as an illustrative feedstock proxy; the conventional CME example uses WTI.
 
-```
-+-----------------------------------------------------------------------------------------+
-|                                3:2:1 CRACK SPREAD ARCHITECTURE                          |
-|                                                                                         |
-|  [ 3 bbls ICE Brent Crude ]  ---> [ Refinery Conversion ] ---> [ 2 bbls NYMEX ULSD ]    |
-|       ($/barrel)                                           ---> [ 1 bbl NYMEX RBOB ]    |
-+-----------------------------------------------------------------------------------------+
-```
-  ---
+## Synthetic inputs and expected terminal margins
 
-## 2. Market Ingestion & Settlement Metadata
+These round-number scenario assumptions are deliberately synthetic, not Bloomberg or exchange settlements, and are not current market prices. No proprietary vendor data is needed for the new code or tests.
 
-All terminal inputs are anchored directly to official **Bloomberg Terminal** futures settlement feeds (`PX_LAST` / `PX_SETTLE_LAST_DT`):
+| Scenario | Brent USD/bbl | ULSD US cents/gal | RBOB US cents/gal | Conventional USD/bbl | Distillate-heavy USD/bbl |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 75 | 240 | 220 | 20.20 | 23.00 |
+| Stress test | 115 | 500 | 320 | 44.60 | 69.80 |
 
-| Commodity Benchmark | Bloomberg Ticker | Exchange | PX_LAST | Contract Quoting Unit | Normalized Price ($/bbl) | PX_SETTLE_LAST_DT |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ICE Brent Crude** | `CO1 Comdty` | ICE | 116.72 | USD / bbl | \$116.72 | 2026-10-26 |
-| **NYMEX ULSD (Diesel)** | `HO1 Comdty` | NYMEX | 498.42 | USd / gal | \$209.34 | 2026-10-27 |
-| **NYMEX RBOB (Gasoline)** | `XB1 Comdty` | NYMEX | 321.16 | USd / gal | \$134.89 | 2026-10-27 |
+The seeded correlated log-return paths are generated backward from these terminal prices using illustrative volatility and correlation assumptions. They are not observed history, forecasts, fitted stochastic models or statistically calibrated stress tests. Scenario day is an integer index, not a settlement date. Gross crack is not net refinery profit: operating costs, yield losses, quality differentials, delivery dates, hedging and basis risk are excluded.
 
-> **Exchange Settlement Note**: Settlement dates follow exchange-mandated contractual expiration and roll calendars (`PX_SETTLE_LAST_DT`), where NYMEX products and ICE crude adhere to respective official expiry conventions[cite: 2, 4].
+## Reproduce
 
-*Unit Harmonization*: Refined oil products are quoted in U.S. cents per gallon on NYMEX. Prices are converted to USD per barrel using the physical standard (42 US gallons per barrel):
-$$P_{\text{bbl}} = \left( \frac{P_{\text{cents/gal}}}{100} \right) \times 42$$
-
----
-
-## 3. Operational Visualizations & Regimes
-
-### Regime A: Baseline Market Monitor
-Calibrated to normalized trading bands with stable throughput and balanced fuel distribution.
-- **3:2:1 Gross Margin**: `+$22.06 /bbl`
-
-![Baseline Refinery Monitor](crack_spread_baseline.png)
-
-### Regime B: Geopolitical Supply Shock (Distillate Squeeze)
-Evaluates systemic secondary distillate dislocations (e.g., European embargoes, catalytic cracking unit outages) and margin elasticity.
-- **Stress-Test 3:2:1 Margin**: `+$67.80 /bbl`
-
-![Stress-Test Refinery Monitor](crack_spread_stress-test.png)
-
----
-
-## 4. Economic Rationale & Institutional Limitations
-
-### What Does an Expanding Crack Spread Imply?
-1. **Middle Distillate Tightness**: A surging diesel crack spread ($P_{\text{ULSD}} - P_{\text{Brent}}$) signals industrial and freight transport demand outpacing secondary conversion capacity or depleted regional inventories.
-2. **Refinery Utilization Incentives**: Wider cracks incentivize merchant refiners to maximize atmospheric distillation utilization until marginal feedstock costs and product gluts compress margins.
-
-### Why 3:2:1 Gross Crack $\neq$ Refinery Net Cash PnL
-The 3:2:1 spread is an **indicative gross margin benchmark**. A physical trading desk or merchant refiner evaluates net profitability by deducting key operational frictions:
-* **Operating Expenditures (OpEx)**: Typically \$4.00 – \$7.50 /bbl, heavily influenced by natural gas pricing for steam generation and catalytic hydrotreating (hydrogen production).
-* **Yield Slate Asymmetry**: Modern complex refineries (FCC, Delayed Coking, Hydrocracking) do not yield an exact 66.7% diesel / 33.3% gasoline output. They generate heavy residual fuel oil (VLSFO), petrochemical naphtha, and asphalt.
-* **Feedstock Quality Differentials**: Brent is light-sweet (API ~38°, Sulfur ~0.4%). Processing medium-sour barrels (e.g., Arab Light, Upper Zakum) requires applying Official Selling Price (OSP) differentials and sulfur-penalty operating adjustments.
-
----
-
-## 5. Project Structure & Quickstart
-```
-.
-├── crack.py                     # Dual-mode analytics pipeline
-├── crack_spread_baseline.png    # Baseline equilibrium monitor output
-├── crack_spread_stress-test.png # Extreme shock stress-test output
-└── README.md                    # Methodology and desk documentation
-```
-### Usage
+Python 3.10+.
 
 ```bash
-# Clone the repository
-git clone https://github.com/Austinzhu0913/refinery-crack-spread-analytics.git
-cd refinery-crack-spread-analytics
-
-# Run baseline operational monitor
-python crack.py --mode baseline
-
-# Run Bloomberg supply-shock stress test
-python crack.py --mode stress-test
+python -m pip install -r requirements.txt
+python -m unittest -v
+python crack.py --mode both --output outputs
 ```
+
+Optional arguments: `--days 250`, `--seed 42`. The default seeds differ by scenario. Each run writes a CSV and a clearly labeled PNG to the chosen output directory. Previously committed PNGs are legacy outputs from the earlier model and should not be used to interpret this revision. They are not regenerated by default.
+
+Tests cover units, both formulas, input validation, price paths, deterministic scenarios and CLI output. Dependency ranges are not a lockfile; exact rendering and random-number streams may vary with library versions.

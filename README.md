@@ -3,7 +3,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-An institutional-grade refinery margin analytics engine designed for energy trading desks and downstream analysts. It models the standardized **3:2:1 crack spread** across light sweet crude and secondary refined products under both **normalized market equilibrium** and **geopolitical supply-shock regimes**, calibrated against official Bloomberg Terminal settlement metadata (`PX_LAST` / `PX_SETTLE_LAST_DT`).
+An independent refinery margin research prototype designed for energy trading desks and downstream analysts. It models the standardized **3:2:1 crack spread** across light sweet crude and secondary refined products under both **normalized market equilibrium** and **geopolitical supply-shock regimes**, calibrated against official Bloomberg Terminal settlement metadata (`PX_LAST` / `PX_SETTLE_LAST_DT`).
 
 ---
 
@@ -84,10 +84,14 @@ The 3:2:1 spread is an **indicative gross margin benchmark**. A physical trading
 ```
 ### Usage
 
+The plotted time series are seeded synthetic scenarios, not historical daily observations. The settlement snapshots are fixed inputs; no live Bloomberg connection is required.
+
 ```bash
 # Clone the repository
 git clone https://github.com/Austinzhu0913/refinery-crack-spread-analytics.git
 cd refinery-crack-spread-analytics
+
+pip install -r requirements.txt
 
 # Run baseline operational monitor
 python crack.py --mode baseline

@@ -2,13 +2,11 @@
 import argparse
 import csv
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, InvalidOperation
 import hashlib
-import io
 import zipfile
 import json
 from pathlib import Path
-from statistics import median
 from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import Request,urlopen
@@ -23,16 +21,6 @@ START=date(2016,1,1);END=date(2025,12,31)
 LIMIT=8_000_000
 def require(ok,msg):
     if not ok:raise ValueError(msg)
-def url(code):
-    require(code in SERIES,"Unsupported series")
-    return f"https://www.eia.gov/dnav/pet/hist_xls/{code}w.xls"
-def fetch(code):
-    with urlopen(Request(url(code),headers={"User-Agent":"IndependentResearchPortfolio/1.0"}),timeout=40) as r:
-        u=urlsplit(r.geturl());require(u.scheme=="https" and u.hostname=="www.eia.gov","Unexpected source host")
-        data=r.read(LIMIT+1)
-    require(len(data)<=LIMIT,"Source too large")
-    return data
-
 BULK_URL="https://api.eia.gov/bulk/PET.zip"
 MAX_ZIP=250_000_000
 MAX_UNPACKED=2_000_000_000
@@ -83,7 +71,9 @@ def fetch_bulk():
 def parse_bulk(raw,code,start=START,end=END):
     obj=json.loads(raw,parse_float=Decimal)
     require(obj.get("series_id")=="PET."+code+".W" and obj.get("f")=="W","Series identity/frequency mismatch")
-    require(str(obj.get("name","")).casefold().startswith(NAMES[code].casefold()),"Series name mismatch")
+    label=str(obj.get("name","")).casefold().removeprefix("weekly ")
+    expected=NAMES[code].casefold().removeprefix("weekly ")
+    require(label==expected or label.startswith(expected+",") or label.startswith(expected+" ("),"Series name mismatch")
     require(str(obj.get("units","")).casefold()==SERIES[code][1].casefold(),"Unit mismatch")
     require(not obj.get("copyright") or str(obj["copyright"]).strip().casefold() in ("none","public domain"),"Copyright field requires review")
     require(str(obj.get("source","")).casefold().find("energy information administration")>=0,"Source requires review")
@@ -109,32 +99,6 @@ def value(raw,code):
     # Capacity utilization can legitimately exceed 100%.
     if code=="W_NA_YUP_R30_PER":require(v<=200,"Implausible utilization")
     return v
-
-def parse(raw,code,start=START,end=END):
-    import xlrd
-    require(raw.startswith(bytes.fromhex("D0CF11E0A1B11AE1")),"Expected XLS workbook")
-    book=xlrd.open_workbook(file_contents=raw,on_demand=True)
-    try:
-        sheet=book.sheet_by_name("Data 1")
-        # Identify the source-key column from workbook metadata, never by position alone.
-        matches=[(i,j) for i in range(min(5,sheet.nrows)) for j in range(sheet.ncols)
-                 if str(sheet.cell_value(i,j)).strip().upper()==code.upper()]
-        require(len(matches)==1,"Expected exactly one source-key match")
-        header,col=matches[0]
-        require(col>0,"Invalid source-key column")
-        records={}
-        for i in range(header+1,sheet.nrows):
-            cell=sheet.cell(i,0)
-            if cell.ctype!=xlrd.XL_CELL_DATE:
-                if not str(cell.value).strip() or i<=header+2:continue
-                raise ValueError("Unexpected date cell")
-            dt=xlrd.xldate.xldate_as_datetime(cell.value,book.datemode).date()
-            if not start<=dt<=end:continue
-            require(dt.weekday()==4 and dt not in records,"Unexpected or duplicate week ending")
-            records[dt]=value(sheet.cell_value(i,col),code)
-        require(bool(records),"Empty requested period")
-        return records
-    finally:book.release_resources()
 
 def assemble(records):
     rows=[]

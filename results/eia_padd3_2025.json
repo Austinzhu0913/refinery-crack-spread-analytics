@@ -1,0 +1,185 @@
+{
+  "publisher": "U.S. Energy Information Administration",
+  "region": "Gulf Coast (PADD 3)",
+  "source_release_date": "2026-12-16",
+  "accessed_date": "2026-12-23",
+  "capture_method": "Manual transcription of the 2025 rows from official EIA historical HTML tables; not raw HTML or automated download. Dates and values retained exactly as displayed.",
+  "source_sha256": "73374d36e788b4e2856bfc9f12e448b55b54208bfbfcddb2642896c56a631b0c",
+  "weeks": 52,
+  "observations": 208,
+  "metrics": {
+    "utilization_pct": {
+      "series_id": "W_NA_YUP_R30_PER",
+      "unit": "Percent",
+      "observed_weeks": 52,
+      "mean": "92.346",
+      "min": {
+        "week": "2025-01-24",
+        "value": "79.1"
+      },
+      "max": {
+        "week": "2025-12-26",
+        "value": "97.8"
+      },
+      "first": "95.7",
+      "last": "97.8",
+      "first_to_last_change": "2.1",
+      "largest_weekly_decrease": {
+        "week": "2025-01-17",
+        "change": "-8.7"
+      },
+      "largest_weekly_increase": {
+        "week": "2025-10-17",
+        "change": "4.9"
+      },
+      "quarters": {
+        "1": {
+          "weeks": 13,
+          "mean": "86.700"
+        },
+        "2": {
+          "weeks": 13,
+          "mean": "93.538"
+        },
+        "3": {
+          "weeks": 13,
+          "mean": "95.369"
+        },
+        "4": {
+          "weeks": 13,
+          "mean": "93.777"
+        }
+      }
+    },
+    "crude_input_kbpd": {
+      "series_id": "WCRRIP32",
+      "unit": "Thousand Barrels per Day",
+      "observed_weeks": 52,
+      "mean": "8977.885",
+      "min": {
+        "week": "2025-01-24",
+        "value": "7868"
+      },
+      "max": {
+        "week": "2025-06-06",
+        "value": "9546"
+      },
+      "first": "9461",
+      "last": "9464",
+      "first_to_last_change": "3",
+      "largest_weekly_decrease": {
+        "week": "2025-01-17",
+        "change": "-945"
+      },
+      "largest_weekly_increase": {
+        "week": "2025-10-17",
+        "change": "510"
+      },
+      "quarters": {
+        "1": {
+          "weeks": 13,
+          "mean": "8551.154"
+        },
+        "2": {
+          "weeks": 13,
+          "mean": "9234.077"
+        },
+        "3": {
+          "weeks": 13,
+          "mean": "9125.538"
+        },
+        "4": {
+          "weeks": 13,
+          "mean": "9000.769"
+        }
+      }
+    },
+    "gasoline_stocks_kbbl": {
+      "series_id": "WGTSTP31",
+      "unit": "Thousand Barrels",
+      "observed_weeks": 52,
+      "mean": "83865.500",
+      "min": {
+        "week": "2025-10-31",
+        "value": "76580"
+      },
+      "max": {
+        "week": "2025-01-24",
+        "value": "91617"
+      },
+      "first": "85430",
+      "last": "91029",
+      "first_to_last_change": "5599",
+      "largest_weekly_decrease": {
+        "week": "2025-03-07",
+        "change": "-4174"
+      },
+      "largest_weekly_increase": {
+        "week": "2025-11-28",
+        "change": "4239"
+      },
+      "quarters": {
+        "1": {
+          "weeks": 13,
+          "mean": "84974.692"
+        },
+        "2": {
+          "weeks": 13,
+          "mean": "84951.615"
+        },
+        "3": {
+          "weeks": 13,
+          "mean": "83292.615"
+        },
+        "4": {
+          "weeks": 13,
+          "mean": "82243.077"
+        }
+      }
+    },
+    "distillate_stocks_kbbl": {
+      "series_id": "WDISTP31",
+      "unit": "Thousand Barrels",
+      "observed_weeks": 52,
+      "mean": "43210.981",
+      "min": {
+        "week": "2025-03-14",
+        "value": "37078"
+      },
+      "max": {
+        "week": "2025-12-26",
+        "value": "49685"
+      },
+      "first": "41101",
+      "last": "49685",
+      "first_to_last_change": "8584",
+      "largest_weekly_decrease": {
+        "week": "2025-08-01",
+        "change": "-2907"
+      },
+      "largest_weekly_increase": {
+        "week": "2025-01-10",
+        "change": "3858"
+      },
+      "quarters": {
+        "1": {
+          "weeks": 13,
+          "mean": "40120.923"
+        },
+        "2": {
+          "weeks": 13,
+          "mean": "42446.000"
+        },
+        "3": {
+          "weeks": 13,
+          "mean": "44186.846"
+        },
+        "4": {
+          "weeks": 13,
+          "mean": "46090.154"
+        }
+      }
+    }
+  },
+  "limitations": "One calendar year; no multi-year seasonality estimate, point-in-time vintage or financial price series. Unweighted means of weekly values are not official annual aggregates. Inventory changes are not consumption or trade flows. No trading signal, forecast or crack-spread backtest. Source table values transcribed, not independently downloaded raw workbooks."
+}

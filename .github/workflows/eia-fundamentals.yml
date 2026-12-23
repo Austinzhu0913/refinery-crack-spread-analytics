@@ -1,14 +1,22 @@
-name: EIA refinery fundamentals live archive
+name: EIA 2025 refinery fundamentals snapshot
 on:
   workflow_dispatch:
   push:
     branches: [feature/eia-refinery-fundamentals]
+    paths:
+      - 'data/eia_padd3_2025.json'
+      - 'refinery_fundamentals.py'
+      - 'test_refinery_fundamentals.py'
+      - 'README.md'
+      - 'docs/eia_padd3_2025.md'
+      - 'results/eia_padd3_2025.json'
+      - '.github/workflows/eia-fundamentals.yml'
 permissions:
   contents: read
 jobs:
-  live:
+  snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,10 +24,16 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
-      - run: python refinery_fundamentals.py
-      - run: python refinery_fundamentals.py --archive outputs/fundamentals/raw --output outputs/fundamentals-replay
-      - run: cmp outputs/fundamentals/weekly_fundamentals.csv outputs/fundamentals-replay/weekly_fundamentals.csv
+      - run: python refinery_fundamentals.py --output outputs/fundamentals
+      - run: python refinery_fundamentals.py --output outputs/replay
+      - run: diff -r outputs/fundamentals outputs/replay
+      - name: Verify publication
+        run: |
+          if test -f docs/eia_padd3_2025.md; then cmp docs/eia_padd3_2025.md outputs/fundamentals/eia_padd3_2025.md; fi
+          if test -f results/eia_padd3_2025.json; then cmp results/eia_padd3_2025.json outputs/fundamentals/eia_padd3_2025.json; fi
+      - name: Publication payload
+        run: python -c 'import json,pathlib; p=pathlib.Path("outputs/fundamentals"); print("PUBLICATION_PAYLOAD:"+json.dumps({n:(p/n).read_text() for n in ("eia_padd3_2025.json","eia_padd3_2025.md")}))'
       - uses: actions/upload-artifact@v4
         with:
-          name: eia-refinery-fundamentals
+          name: eia-padd3-2025-fundamentals
           path: outputs/fundamentals/

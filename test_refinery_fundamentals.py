@@ -1,52 +1,48 @@
-import unittest
-import io
 import json
-import zipfile
 import tempfile
+import unittest
 from pathlib import Path
-from datetime import date
 from decimal import Decimal
-from refinery_fundamentals import grid,value,assemble,SERIES,summary,NAMES,parse_bulk,bulk_records,build
+from refinery_fundamentals import DEFAULT,DATES,parse,analyze,build
+
 class FundamentalsTests(unittest.TestCase):
-    def test_grid(self):
-        dates=grid();self.assertEqual(len(dates),522)
-        self.assertEqual(dates[0],date(2016,1,1))
-        self.assertEqual(dates[-1],date(2025,12,26))
-        self.assertTrue(all(d.weekday()==4 for d in dates))
-    def test_value(self):
-        self.assertEqual(value("101.1","W_NA_YUP_R30_PER"),Decimal("101.1"))
-        self.assertEqual(value("40,000","WDISTP31"),Decimal("40000"))
-        self.assertIsNone(value("W","WDISTP31"))
-        for raw in ("NaN","-5","junk"):
-            with self.assertRaises(ValueError):value(raw,"WDISTP31")
-    def test_no_imputation(self):
-        days=grid();rec={k:{days[0]:Decimal(10),days[1]:None,days[2]:Decimal(12),days[3]:Decimal(15)} for k in SERIES}
-        rows=assemble(rec)
-        self.assertEqual(rows[1]["utilization_pct_status"],"reported_missing")
-        self.assertEqual(rows[4]["utilization_pct_status"],"not_returned")
-        self.assertIsNone(rows[2]["utilization_pct_change_1w"])
-        self.assertEqual(rows[3]["utilization_pct_change_1w"],3)
-        self.assertEqual(summary(rows)["utilization_pct"]["observed_weeks"],3)
-    def fixture(self,code):
-        return {"series_id":"PET."+code+".W","f":"W","name":NAMES[code].removeprefix("Weekly ")+", Weekly",
-            "units":SERIES[code][1],"source":"U.S. Energy Information Administration (EIA)",
-            "copyright":"None","updated":"2026-12-18","data":[["20160101",10],["20160108",None],["20160115",12]]}
-    def test_bulk_identity(self):
-        code="WCRRIP32";d=self.fixture(code)
-        self.assertEqual(parse_bulk(json.dumps(d).encode(),code)[date(2016,1,1)],10)
-        for key,val in (("units","Barrels"),("f","M"),("name","Other"),("copyright","Vendor"),("source","Private vendor"),("series_id","PET.OTHER.W")):
-            with self.assertRaises(ValueError):parse_bulk(json.dumps({**d,key:val}).encode(),code)
-        with self.assertRaises(ValueError):parse_bulk(json.dumps({**d,"data":[["20160101",1],["20160101",2]]}).encode(),code)
-    def test_archive_selection_and_replay(self):
-        rows=[self.fixture(k) for k in SERIES]
-        raw=io.BytesIO()
-        with zipfile.ZipFile(raw,"w") as z:z.writestr("PET.txt","\n".join(json.dumps(x) for x in rows+[{"series_id":"PET.OTHER.W","copyright":"Vendor"},{"category_id":1}])+"\n")
-        raw.seek(0);selected=bulk_records(raw)
-        self.assertEqual(set(selected),set(SERIES))
-        with tempfile.TemporaryDirectory() as tmp:
-            a=Path(tmp)/"live";b=Path(tmp)/"replay"
-            build(a,getter=lambda:(selected,"synthetic-test-fingerprint"))
-            build(b,archive=a/"raw")
-            self.assertEqual((a/"weekly_fundamentals.csv").read_bytes(),(b/"weekly_fundamentals.csv").read_bytes())
-            self.assertEqual(len(list((a/"raw").iterdir())),4)
+    def test_source_and_anchors(self):
+        d,v=parse(DEFAULT.read_bytes())
+        self.assertEqual(len(DATES),52)
+        self.assertEqual(DATES[0],"2025-01-03")
+        self.assertEqual(DATES[-1],"2025-12-26")
+        self.assertEqual(v["utilization_pct"][0],Decimal("95.7"))
+        self.assertEqual(v["crude_input_kbpd"][3],Decimal("7868"))
+        self.assertEqual(v["gasoline_stocks_kbbl"][-1],Decimal("91029"))
+        self.assertEqual(v["distillate_stocks_kbbl"][-1],Decimal("49685"))
+    def test_bad_source_metadata(self):
+        d=json.loads(DEFAULT.read_bytes())
+        d["series"]["WCRRIP32"]["unit"]="Barrels"
+        with self.assertRaises(ValueError):parse(json.dumps(d).encode())
+    def test_bad_grid_and_values(self):
+        d=json.loads(DEFAULT.read_bytes())
+        d["series"]["WCRRIP32"]["observations"].pop()
+        with self.assertRaises(ValueError):parse(json.dumps(d).encode())
+        for value in ("NaN","-3","junk","1.5"):
+            d=json.loads(DEFAULT.read_bytes())
+            d["series"]["WCRRIP32"]["observations"][0][1]=value
+            with self.assertRaises(ValueError):parse(json.dumps(d).encode())
+    def test_metrics_and_changes(self):
+        rows,r=analyze(DEFAULT.read_bytes())
+        self.assertEqual((r["weeks"],r["observations"]),(52,208))
+        self.assertEqual(r["metrics"]["utilization_pct"]["mean"],"92.346")
+        self.assertEqual(r["metrics"]["crude_input_kbpd"]["mean"],"8977.885")
+        self.assertEqual(r["metrics"]["gasoline_stocks_kbbl"]["mean"],"83865.500")
+        self.assertEqual(r["metrics"]["distillate_stocks_kbbl"]["mean"],"43210.981")
+        self.assertIsNone(rows[0]["utilization_pct_change_1w"])
+        self.assertIsNone(rows[3]["utilization_pct_change_4w"])
+        self.assertEqual(rows[4]["utilization_pct_change_4w"],Decimal("-14.7"))
+        for m in r["metrics"].values():
+            self.assertEqual(sum(x["weeks"] for x in m["quarters"].values()),52)
+    def test_deterministic_replay(self):
+        with tempfile.TemporaryDirectory() as d:
+            a,b=Path(d)/"a",Path(d)/"b"
+            build(a);build(b)
+            for f in a.iterdir():self.assertEqual(f.read_bytes(),(b/f.name).read_bytes())
+            with self.assertRaises(ValueError):build(a)
 if __name__=="__main__":unittest.main()

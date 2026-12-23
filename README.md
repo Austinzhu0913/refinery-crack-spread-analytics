@@ -29,20 +29,20 @@ These round-number scenario assumptions are deliberately synthetic, not Bloomber
 
 The seeded correlated log-return paths are generated backward from these terminal prices using illustrative volatility and correlation assumptions. They are not observed history, forecasts, fitted stochastic models or statistically calibrated stress tests. Scenario day is an integer index, not a settlement date. Gross crack is not net refinery profit: operating costs, yield losses, quality differentials, delivery dates, hedging and basis risk are excluded.
 
-## Real-data track: Gulf Coast refinery fundamentals
+## Real-data track: Gulf Coast refinery fundamentals (2025)
 
-Separately from the synthetic crack-spread scenarios, this module acquires four U.S. Energy Information Administration (EIA) weekly survey-derived PADD 3 series: refinery utilization, net crude input, total gasoline stocks and distillate stocks. The fixed 2016–2025 Friday grid has 522 expected weeks. The importer validates source-key identity, stores only the four original JSONL series records and SHA-256 hashes from the official keyless bulk PET.zip distribution, distinguishes reported missing values from absent weeks and computes one-week changes without filling gaps. Annual summaries are arithmetic means of observed weekly estimates, not official EIA annual aggregates.
+[Research brief](docs/eia_padd3_2025.md) · [Results JSON](results/eia_padd3_2025.json) · [Versioned source snapshot](data/eia_padd3_2025.json).
 
-Sources: [utilization](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_NA_YUP_R30_PER), [crude input](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WCRRIP32), [gasoline stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WGTSTP31), [distillate stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WDISTP31); [EIA data reuse](https://www.eia.gov/about/copyrights_reuse.php). Attribution: U.S. Energy Information Administration, Weekly Petroleum Status Report, source download dates and hashes in quality.json. EIA historical spot quotes identify third-party Refinitiv data; they are not imported or redistributed here.
+This separate descriptive module uses 52 Friday week-ending dates and 208 actual U.S. Energy Information Administration (EIA) survey-derived observations: PADD 3 refinery utilization, refiner net crude input, total gasoline stocks and distillate fuel oil stocks. The original XLS and official keyless bulk endpoints returned HTTP 403 in Actions. Instead, the 2025 values were manually transcribed from the four public EIA historical HTML tables (displayed release 16 December 2026; accessed 23 December 2026), with exact dates, values, source identifiers, units and links preserved. No raw HTML or successful automated ingestion is claimed. The attempted decade-long importer is not part of this release; no access controls were bypassed.
 
 ```bash
-python -m pip install -r requirements.txt
 python -m unittest -v
-python refinery_fundamentals.py
-python refinery_fundamentals.py --archive outputs/fundamentals/raw --output outputs/fundamentals-replay
+python refinery_fundamentals.py --output outputs/fundamentals
 ```
 
-The [EIA bulk facility](https://www.eia.gov/opendata/v1/bulkfiles.php) requires no key. The full ZIP is downloaded once into a bounded temporary file, streamed without extracting it, and discarded; only the four government survey records are retained. Series identity, frequency, source, copyright field and units must pass validation. The original XLS route failed HTTP 403; no access controls are bypassed. CI compares the regenerated weekly CSV byte-for-byte using the archived records. The weekly estimates are a retrieved historical vintage, not point-in-time publication vintages. This is not an observed price/crack-spread series, trading backtest or forecast. Stock levels and refinery inputs have different units and are not interchangeable. Archive outputs are retained in workflow artifacts subject to retention.
+The pipeline checks source metadata, the complete 52-week grid and numeric values, computes annual and quarterly unweighted means, extrema and adjacent one-week/four-week level changes, and verifies CSV round-trip consistency. All outputs are deterministic, with a SHA-256 fingerprint of the transcribed input. CI rebuilds twice and compares the published summary and brief. The historical table is a later vintage, not an archive of releases available on each original week; one year cannot establish seasonality. These data do not contain observed prices or crack spreads, and do not establish consumption, trading returns or forecasts.
+
+Sources: [utilization](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_NA_YUP_R30_PER), [crude input](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WCRRIP32), [gasoline stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WGTSTP31), [distillate stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WDISTP31), [EIA reuse policy](https://www.eia.gov/about/copyrights_reuse.php). Attribution: U.S. Energy Information Administration (December 16, 2026). No third-party price data redistributed. No endorsement.
 
 ## Reproduce
 

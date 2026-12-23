@@ -4,10 +4,12 @@ import csv
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, localcontext
 import hashlib
+import io
+import zipfile
 import json
 from pathlib import Path
 from statistics import median
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.parse import urlsplit
 from urllib.request import Request,urlopen
 
@@ -30,6 +32,69 @@ def fetch(code):
         data=r.read(LIMIT+1)
     require(len(data)<=LIMIT,"Source too large")
     return data
+
+BULK_URL="https://api.eia.gov/bulk/PET.zip"
+MAX_ZIP=250_000_000
+MAX_UNPACKED=2_000_000_000
+MAX_LINE=16_000_000
+NAMES={
+ "W_NA_YUP_R30_PER":"Weekly Gulf Coast (PADD 3) Percent Utilization of Refinery Operable Capacity",
+ "WCRRIP32":"Weekly Gulf Coast (PADD 3) Refiner Net Input of Crude Oil",
+ "WGTSTP31":"Weekly Gulf Coast (PADD 3) Ending Stocks of Total Gasoline",
+ "WDISTP31":"Weekly Gulf Coast (PADD 3) Ending Stocks of Distillate Fuel Oil",
+}
+def bulk_records(file):
+    """Select only government survey series; do not extract or redistribute the ZIP."""
+    selected={}
+    with zipfile.ZipFile(file) as z:
+        members=z.infolist()
+        require(len(members)==1 and members[0].filename=="PET.txt","Unexpected bulk archive structure")
+        require(members[0].file_size<=MAX_UNPACKED,"Bulk archive too large")
+        with z.open(members[0]) as src:
+            while True:
+                line=src.readline(MAX_LINE+1)
+                if not line:break
+                require(len(line)<=MAX_LINE,"Oversize JSONL record")
+                obj=json.loads(line)
+                sid=obj.get("series_id","")
+                if sid.startswith("PET.") and sid.endswith(".W"):
+                    code=sid[4:-2]
+                    if code in SERIES:
+                        require(code not in selected,"Duplicate series")
+                        selected[code]=line
+    require(set(selected)==set(SERIES),"Missing requested series")
+    return selected
+
+def fetch_bulk():
+    # Official public bulk distribution, no API key; one bounded download.
+    with TemporaryFile() as tmp:
+        h=hashlib.sha256();size=0
+        with urlopen(Request(BULK_URL,headers={"User-Agent":"IndependentResearchPortfolio/1.0"}),timeout=90) as r:
+            u=urlsplit(r.geturl())
+            require(u.scheme=="https" and u.hostname in ("api.eia.gov","www.eia.gov"),"Unexpected bulk host")
+            while True:
+                block=r.read(1024*1024)
+                if not block:break
+                size+=len(block);require(size<=MAX_ZIP,"Bulk download exceeds cap")
+                h.update(block);tmp.write(block)
+        tmp.seek(0)
+        return bulk_records(tmp),h.hexdigest()
+
+def parse_bulk(raw,code,start=START,end=END):
+    obj=json.loads(raw,parse_float=Decimal)
+    require(obj.get("series_id")=="PET."+code+".W" and obj.get("f")=="W","Series identity/frequency mismatch")
+    require(str(obj.get("name","")).casefold().startswith(NAMES[code].casefold()),"Series name mismatch")
+    require(str(obj.get("units","")).casefold()==SERIES[code][1].casefold(),"Unit mismatch")
+    require(not obj.get("copyright") or str(obj["copyright"]).strip().casefold() in ("none","public domain"),"Copyright field requires review")
+    require(str(obj.get("source","")).casefold().find("energy information administration")>=0,"Source requires review")
+    records={}
+    for d,v in obj["data"]:
+        dt=datetime.strptime(d,"%Y%m%d").date()
+        if not start<=dt<=end:continue
+        require(dt.weekday()==4 and dt not in records,"Duplicate or unexpected week")
+        records[dt]=value(v,code)
+    require(bool(records),"Empty requested period")
+    return records
 
 def grid(start=START,end=END):
     require(start<=end,"Invalid dates")
@@ -102,22 +167,28 @@ def summary(rows):
                    "max":{"week":hi["week_ending"],"value":float(hi[name])},"annual":year}
     return out
 
-def build(output,archive=None,getter=fetch):
+def build(output,archive=None,getter=fetch_bulk):
     out=Path(output);require(not out.exists(),"Output exists")
     out.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as d:
         root=Path(d)/"snapshot";root.mkdir();(root/"raw").mkdir()
         records={};sources={}
+        if archive:
+            selected={code:(Path(archive)/(code+".jsonl")).read_bytes() for code in SERIES}
+            bulk_sha=None
+        else:
+            selected,bulk_sha=getter()
         for code,(name,unit) in SERIES.items():
-            raw=(Path(archive)/(code+".xls")).read_bytes() if archive else getter(code)
-            require(len(raw)<=LIMIT,"Source too large")
-            records[code]=parse(raw,code)
-            (root/"raw"/(code+".xls")).write_bytes(raw)
-            sources[code]={"url":url(code),"sha256":hashlib.sha256(raw).hexdigest(),"unit":unit}
+            raw=selected[code]
+            require(len(raw)<=LIMIT,"Selected source too large")
+            records[code]=parse_bulk(raw,code)
+            (root/"raw"/(code+".jsonl")).write_bytes(raw)
+            obj=json.loads(raw)
+            sources[code]={"url":BULK_URL,"series_id":obj["series_id"],"name":obj["name"],"updated":obj.get("updated"),"sha256":hashlib.sha256(raw).hexdigest(),"unit":unit,"source":obj.get("source"),"copyright":obj.get("copyright")}
         rows=assemble(records);report={"source":"U.S. Energy Information Administration, Weekly Petroleum Status Report",
             "region":"Gulf Coast (PADD 3)","retrieved_utc":datetime.now(timezone.utc).isoformat() if not archive else None,
             "snapshot_mode":"live" if not archive else "local_archive",
-            "source_files":sources,"expected_weeks":len(rows),"complete_weeks":sum(all(r[name] is not None for name,_ in SERIES.values()) for r in rows),
+            "bulk_zip_sha256":bulk_sha,"source_files":sources,"expected_weeks":len(rows),"complete_weeks":sum(all(r[name] is not None for name,_ in SERIES.values()) for r in rows),
             "metrics":summary(rows),"limitations":"Weekly EIA survey estimates, historical revised vintage, not a point-in-time release archive. Week ending is not publication date. Annual means are unweighted means of observed weekly estimates, not official annual aggregates. Changes are descriptive, not returns. No third-party spot quotes, observed crack spread, forecasts or trading backtest."}
         with (root/"weekly_fundamentals.csv").open("w",newline="",encoding="utf-8") as f:
             w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
@@ -133,5 +204,5 @@ def build(output,archive=None,getter=fetch):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",default="outputs/fundamentals")
-    p.add_argument("--archive",help="Directory containing original four XLS files")
+    p.add_argument("--archive",help="Directory containing four original selected JSONL records")
     a=p.parse_args();build(a.output,a.archive)

@@ -1,6 +1,6 @@
 # Refinery Crack Spread Analytics
 
-Independent research prototype | offline, synthetic scenarios | AI-assisted maintenance
+Independent research prototype | synthetic margin scenarios and public refinery fundamentals
 
 Compares a conventional gasoline-weighted 3:2:1 gross crack spread with an alternative distillate-heavy yield proxy. It is a transparent unit-conversion, margin-calculation and scenario-analysis exercise, not a live data feed, refinery valuation or trading signal.
 
@@ -28,6 +28,21 @@ These round-number scenario assumptions are deliberately synthetic, not Bloomber
 | Stress test | 115 | 500 | 320 | 44.60 | 69.80 |
 
 The seeded correlated log-return paths are generated backward from these terminal prices using illustrative volatility and correlation assumptions. They are not observed history, forecasts, fitted stochastic models or statistically calibrated stress tests. Scenario day is an integer index, not a settlement date. Gross crack is not net refinery profit: operating costs, yield losses, quality differentials, delivery dates, hedging and basis risk are excluded.
+
+## Real-data track: Gulf Coast refinery fundamentals
+
+Separately from the synthetic crack-spread scenarios, this module acquires four U.S. Energy Information Administration (EIA) weekly survey-derived PADD 3 series: refinery utilization, net crude input, total gasoline stocks and distillate stocks. The fixed 2016–2025 Friday grid has 522 expected weeks. The importer validates source-key identity, stores the original XLS workbooks and SHA-256 hashes, distinguishes reported missing values from absent weeks and computes one-week changes without filling gaps. Annual summaries are arithmetic means of observed weekly estimates, not official EIA annual aggregates.
+
+Sources: [utilization](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_NA_YUP_R30_PER), [crude input](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WCRRIP32), [gasoline stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WGTSTP31), [distillate stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WDISTP31); [EIA data reuse](https://www.eia.gov/about/copyrights_reuse.php). Attribution: U.S. Energy Information Administration, Weekly Petroleum Status Report, source download dates and hashes in quality.json. EIA historical spot quotes identify third-party Refinitiv data; they are not imported or redistributed here.
+
+```bash
+python -m pip install -r requirements.txt xlrd==2.0.2
+python -m unittest -v
+python refinery_fundamentals.py
+python refinery_fundamentals.py --archive outputs/fundamentals/raw --output outputs/fundamentals-replay
+```
+
+CI compares the regenerated weekly CSV byte-for-byte using the archived files. The weekly estimates are a retrieved historical vintage, not point-in-time publication vintages. This is not an observed price/crack-spread series, trading backtest or forecast. Stock levels and refinery inputs have different units and are not interchangeable. Archive outputs are retained in workflow artifacts subject to retention.
 
 ## Reproduce
 
